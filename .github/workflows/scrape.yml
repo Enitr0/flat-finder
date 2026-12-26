@@ -1,0 +1,38 @@
+name: Daily flat scan
+
+on:
+  schedule:
+    - cron: "17 4 * * *"     # every day ~05:17 Prague time (cron is UTC)
+  workflow_dispatch:          # "Run workflow" button for a scan right now
+
+permissions:
+  contents: write             # lets the job commit the new data file
+
+concurrency:
+  group: scan
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: pip install -r requirements.txt
+
+      - name: Scan the sites
+        working-directory: scraper
+        run: python cloud.py --out ../docs/data/listings.json
+
+      - name: Save results
+        run: |
+          git config user.name "flat-scan-bot"
+          git config user.email "flat-scan-bot@users.noreply.github.com"
+          git add docs/data/listings.json
+          git diff --cached --quiet || git commit -m "scan $(date -u +%Y-%m-%d)"
+          git push

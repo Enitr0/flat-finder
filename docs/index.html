@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f3a34">
+<title>Flat Finder</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  :root {
+    --bg: #f4f1ea; --card: #fffdf8; --ink: #1d2421; --muted: #6b716c; --line: #e4dfd3;
+    --brand: #1f3a34; --brand-soft: #dfe9e4; --accent: #d9822b; --new: #c8541f;
+    --star: #e0a526; --radius: 16px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #121614; --card: #1b201e; --ink: #eef1ee; --muted: #98a19b; --line: #2a312d;
+            --brand: #9fd1bf; --brand-soft: #24332e; --accent: #f0a14f; --new: #ff8a57; }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+
+  header { position: sticky; top: 0; z-index: 5; background: var(--bg);
+    padding: calc(env(safe-area-inset-top) + 14px) 16px 10px; border-bottom: 1px solid var(--line); }
+  .top { display: flex; align-items: center; gap: 10px; }
+  .top h1 { font-size: 22px; margin: 0; letter-spacing: -.02em; flex: 1; }
+  .top h1 span { color: var(--accent); }
+  .iconbtn { border: 1px solid var(--line); background: var(--card); border-radius: 12px;
+    height: 40px; min-width: 40px; padding: 0 12px; display: inline-flex; align-items: center;
+    justify-content: center; gap: 6px; }
+  .iconbtn .dot { background: var(--accent); color: #fff; border-radius: 99px; font-size: 11px;
+    padding: 1px 6px; font-weight: 600; }
+  .meta { color: var(--muted); font-size: 12.5px; margin-top: 4px; }
+  .meta b { color: var(--ink); font-weight: 600; }
+
+  .tabs { display: flex; gap: 6px; margin-top: 12px; background: var(--brand-soft);
+    padding: 4px; border-radius: 12px; }
+  .tabs button { flex: 1; border: 0; background: transparent; padding: 8px 4px; border-radius: 9px;
+    font-weight: 600; color: var(--muted); }
+  .tabs button.on { background: var(--card); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+  .tabs .n { font-weight: 500; opacity: .75; margin-left: 3px; }
+
+  main { padding: 12px 12px calc(env(safe-area-inset-bottom) + 90px); max-width: 720px; margin: 0 auto; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 14px 14px 12px; margin-bottom: 10px; position: relative; }
+  .card.unseen { border-color: color-mix(in srgb, var(--new) 45%, var(--line)); }
+  .card a.main { color: inherit; text-decoration: none; display: block; }
+  .row1 { display: flex; align-items: baseline; gap: 8px; padding-right: 76px; }
+  .price { font-size: 21px; font-weight: 700; letter-spacing: -.02em; }
+  .fees { color: var(--muted); font-size: 13px; }
+  .badge { font-size: 10.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase;
+    background: var(--new); color: #fff; border-radius: 6px; padding: 2px 6px; position: relative; top: -2px; }
+  .specs { margin-top: 4px; font-weight: 600; }
+  .specs .ppm { color: var(--muted); font-weight: 400; }
+  .addr { color: var(--muted); margin-top: 2px; font-size: 14px; }
+  .foot { display: flex; gap: 8px; align-items: center; margin-top: 10px; font-size: 12px; color: var(--muted); flex-wrap: wrap; }
+  .pill { border: 1px solid var(--line); border-radius: 99px; padding: 2px 8px; }
+  .pill.warn { border-color: var(--accent); color: var(--accent); }
+  .acts { position: absolute; top: 10px; right: 10px; display: flex; gap: 4px; }
+  .acts button { border: 0; background: transparent; width: 34px; height: 34px; border-radius: 10px;
+    font-size: 18px; color: var(--muted); }
+  .acts button.starred { color: var(--star); }
+
+  .empty { text-align: center; color: var(--muted); padding: 50px 20px; }
+  .empty b { display: block; color: var(--ink); font-size: 17px; margin-bottom: 6px; }
+  .bar { display: flex; justify-content: space-between; align-items: center; margin: 2px 4px 10px;
+    color: var(--muted); font-size: 13px; }
+  .linkbtn { border: 0; background: none; color: var(--brand); font-weight: 600; padding: 4px 0; }
+
+  /* filter sheet */
+  .scrim { position: fixed; inset: 0; background: rgba(0,0,0,.35); opacity: 0; pointer-events: none;
+    transition: opacity .2s; z-index: 10; }
+  .sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 11; background: var(--card);
+    border-radius: 22px 22px 0 0; max-height: 88vh; overflow: auto; transform: translateY(102%);
+    transition: transform .25s ease; padding: 8px 18px calc(env(safe-area-inset-bottom) + 18px);
+    max-width: 720px; margin: 0 auto; }
+  body.filters-open .scrim { opacity: 1; pointer-events: auto; }
+  body.filters-open .sheet { transform: none; }
+  .grip { width: 40px; height: 5px; background: var(--line); border-radius: 9px; margin: 6px auto 12px; }
+  .sheet h2 { font-size: 19px; margin: 0 0 4px; }
+  .grp { padding: 14px 0; border-bottom: 1px solid var(--line); }
+  .grp:last-of-type { border-bottom: 0; }
+  .lbl { font-weight: 600; margin-bottom: 8px; display: flex; justify-content: space-between; }
+  .lbl output { color: var(--brand); }
+  input[type=range] { width: 100%; accent-color: var(--brand); }
+  .chips { display: flex; flex-wrap: wrap; gap: 7px; }
+  .chip { border: 1px solid var(--line); background: transparent; border-radius: 99px; padding: 7px 12px; font-size: 14px; }
+  .chip.on { background: var(--brand); color: var(--card); border-color: var(--brand); }
+  .sw { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; }
+  .sw input { width: 22px; height: 22px; accent-color: var(--brand); }
+  select { font: inherit; padding: 9px 10px; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--bg); color: var(--ink); width: 100%; }
+  .done { width: 100%; margin-top: 12px; border: 0; background: var(--brand); color: var(--card);
+    padding: 14px; border-radius: 14px; font-weight: 700; font-size: 16px; }
+  .reset { width: 100%; margin-top: 8px; border: 0; background: none; color: var(--muted); padding: 8px; }
+  .hint { color: var(--muted); font-size: 12.5px; margin-top: 6px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <h1>Flat<span>Finder</span></h1>
+    <button class="iconbtn" id="refresh" aria-label="Reload data">↻</button>
+    <button class="iconbtn" id="openFilters" aria-label="Filters">⚙ Filters <span class="dot" id="fcount" hidden></span></button>
+  </div>
+  <div class="meta" id="meta">Loading…</div>
+  <div class="tabs" role="tablist">
+    <button data-tab="new" class="on">New<span class="n" id="n-new"></span></button>
+    <button data-tab="all">All<span class="n" id="n-all"></span></button>
+    <button data-tab="star">★ Starred<span class="n" id="n-star"></span></button>
+  </div>
+</header>
+
+<main id="list"></main>
+
+<div class="scrim" id="scrim"></div>
+<section class="sheet" id="sheet" aria-label="Filters">
+  <div class="grip"></div>
+  <h2>What you're looking for</h2>
+  <div class="hint">Saved on this phone. The daily scan collects everything; these decide what you see.</div>
+
+  <div class="grp">
+    <div class="lbl">Max per month <output id="o-price"></output></div>
+    <input type="range" id="f-price" min="6000" max="40000" step="500">
+    <label class="sw">Count fees/utilities in the price <input type="checkbox" id="f-fees"></label>
+  </div>
+
+  <div class="grp">
+    <div class="lbl">Min size <output id="o-area"></output></div>
+    <input type="range" id="f-area" min="0" max="80" step="1">
+  </div>
+
+  <div class="grp">
+    <div class="lbl">Layout</div>
+    <div class="chips" id="f-layouts"></div>
+  </div>
+
+  <div class="grp">
+    <div class="lbl">Districts</div>
+    <div class="chips" id="f-districts"></div>
+    <div class="hint">FIT / Dejvice is Praha 6. "Unknown" = address didn't say.</div>
+  </div>
+
+  <div class="grp">
+    <div class="lbl">Sites</div>
+    <div class="chips" id="f-sites"></div>
+  </div>
+
+  <div class="grp">
+    <label class="sw">Hide shared flats & rooms <input type="checkbox" id="f-noshare"></label>
+    <label class="sw">Hide junk (parking, short-term, "looking for" ads) <input type="checkbox" id="f-nojunk"></label>
+    <label class="sw">Show listings I hid <input type="checkbox" id="f-showhidden"></label>
+  </div>
+
+  <div class="grp">
+    <div class="lbl">Sort</div>
+    <select id="f-sort">
+      <option value="newest">Newest first</option>
+      <option value="cheap">Cheapest first</option>
+      <option value="ppm">Cheapest per m²</option>
+      <option value="big">Biggest first</option>
+    </select>
+  </div>
+
+  <button class="done" id="closeFilters">Show results</button>
+  <button class="reset" id="resetFilters">Reset filters</button>
+</section>
+
+<script>
+const LAYOUTS = ["garsoniera", "1+kk", "1+1", "2+kk", "2+1", "3+kk", "3+1", "other"];
+const DISTRICTS = ["1","2","3","4","5","6","7","8","9","10","11+","unknown"];
+const SITES = ["sreality", "bezrealitky", "idnes", "bazos"];
+const DEFAULTS = {
+  price: 14000, fees: true, area: 0,
+  layouts: ["garsoniera", "1+kk", "1+1", "2+kk", "2+1", "other"],
+  districts: ["1","2","3","4","5","6","7"],
+  sites: SITES.slice(), noshare: true, nojunk: true, showhidden: false, sort: "newest",
+};
+
+// ---------- tiny persistent store (localStorage can fail; fall back to memory)
+const mem = {};
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return k in mem ? mem[k] : d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { mem[k] = v; } },
+};
+
+let F = Object.assign({}, DEFAULTS, store.get("filters", {}));
+let seen = new Set(store.get("seen", []));
+let stars = new Set(store.get("stars", []));
+let hidden = new Set(store.get("hidden", []));
+let data = null, tab = "new";
+
+const $ = (s) => document.querySelector(s);
+const czk = (n) => n == null ? "?" : n.toLocaleString("cs-CZ").replace(/\s/g, " ");
+
+function ago(iso) {
+  const ms = Date.now() - new Date(iso).getTime();
+  const h = ms / 36e5;
+  if (h < 1) return "just now";
+  if (h < 24) return `${Math.floor(h)} h ago`;
+  const d = Math.floor(h / 24);
+  return d === 1 ? "yesterday" : `${d} days ago`;
+}
+
+// ---------- data
+async function load() {
+  $("#meta").textContent = "Loading…";
+  try {
+    const r = await fetch("data/listings.json", { cache: "no-cache" });
+    if (!r.ok) throw new Error(r.status);
+    data = await r.json();
+  } catch (e) {
+    $("#meta").textContent = "No data yet. Run the first scan on GitHub (see README).";
+    data = { listings: [], sites: {} };
+  }
+  if (!store.get("initialized", false) && data.listings.length) {
+    // First time ever: everything older than the latest scan counts as seen,
+    // so "New" shows only what the latest scan found.
+    data.listings.forEach(r => { if (r.first !== data.scanned_at) seen.add(r.k); });
+    store.set("seen", [...seen]); store.set("initialized", true);
+  }
+  render();
+}
+
+// ---------- filtering
+function districtKey(r) {
+  if (!r.d || !r.d.length) return ["unknown"];
+  return r.d.map(n => n >= 11 ? "11+" : String(n));
+}
+function layoutKey(r) {
+  return LAYOUTS.includes(r.lay) && r.lay !== "other" ? r.lay : "other";
+}
+function total(r) { return F.fees ? r.p + (r.c || 0) : r.p; }
+
+function passes(r) {
+  if (!F.showhidden && hidden.has(r.k)) return false;
+  if (F.noshare && r.fs) return false;
+  if (F.nojunk && r.j) return false;
+  if (!F.sites.includes(r.src)) return false;
+  if (total(r) > F.price) return false;
+  if (F.area && r.a != null && r.a < F.area) return false;
+  if (!F.layouts.includes(layoutKey(r))) return false;
+  if (!districtKey(r).some(d => F.districts.includes(d))) return false;
+  return true;
+}
+
+function sorted(list) {
+  const by = {
+    newest: (a, b) => b.first.localeCompare(a.first),
+    cheap: (a, b) => total(a) - total(b),
+    ppm: (a, b) => (a.a ? total(a) / a.a : 1e9) - (b.a ? total(b) / b.a : 1e9),
+    big: (a, b) => (b.a || 0) - (a.a || 0),
+  }[F.sort];
+  return list.slice().sort(by);
+}
+
+// ---------- render
+function render() {
+  const all = data.listings.filter(passes);
+  const unseen = all.filter(r => !seen.has(r.k));
+  const starred = data.listings.filter(r => stars.has(r.k));
+  $("#n-new").textContent = unseen.length || "";
+  $("#n-all").textContent = all.length;
+  $("#n-star").textContent = starred.length || "";
+
+  if (data.scanned_at) {
+    const bad = Object.entries(data.sites || {}).filter(([, s]) => !s.ok).map(([n]) => n);
+    $("#meta").innerHTML = `Scanned <b>${ago(data.scanned_at)}</b> · ${data.listings.length} flats in Prague` +
+      (bad.length ? ` · <span style="color:var(--accent)">${bad.join(", ")} failed</span>` : "");
+  }
+  const changed = Object.keys(DEFAULTS).filter(k => JSON.stringify(F[k]) !== JSON.stringify(DEFAULTS[k])).length;
+  $("#fcount").hidden = !changed; $("#fcount").textContent = changed;
+
+  const list = tab === "new" ? unseen : tab === "star" ? starred : all;
+  const main = $("#list");
+  main.innerHTML = "";
+
+  if (tab === "new" && unseen.length) {
+    const bar = document.createElement("div");
+    bar.className = "bar";
+    bar.innerHTML = `<span>${unseen.length} you haven't seen</span><button class="linkbtn" id="markseen">Mark all as seen</button>`;
+    main.appendChild(bar);
+    bar.querySelector("#markseen").onclick = () => {
+      unseen.forEach(r => seen.add(r.k)); store.set("seen", [...seen]); render();
+    };
+  }
+
+  if (!list.length) {
+    const msg = {
+      new: ["Nothing new", "You're all caught up. New listings appear after the morning scan."],
+      all: ["No flats match", "Try a higher price or more districts in Filters."],
+      star: ["No starred flats", "Tap ☆ on a listing to keep it here."],
+    }[tab];
+    main.innerHTML += `<div class="empty"><b>${msg[0]}</b>${msg[1]}</div>`;
+    return;
+  }
+  sorted(list).forEach(r => main.appendChild(card(r)));
+}
+
+function esc(s) { return String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+
+function card(r) {
+  const el = document.createElement("article");
+  const isNew = !seen.has(r.k);
+  el.className = "card" + (isNew ? " unseen" : "");
+  const ppm = r.a ? Math.round(total(r) / r.a) : null;
+  const dist = r.d && r.d.length ? r.d.map(n => "Praha " + n).join(" / ") : "";
+  el.innerHTML = `
+    <a class="main" href="${esc(r.u)}" target="_blank" rel="noopener">
+      <div class="row1">
+        <span class="price">${czk(r.p)} Kč</span>
+        ${r.c ? `<span class="fees">+ ${czk(r.c)} fees</span>` : ""}
+        ${isNew ? `<span class="badge">New</span>` : ""}
+      </div>
+      <div class="specs">${esc(r.lay === "garsoniera" ? "garsoniéra" : r.lay || "?")} ·${r.a ? Math.round(r.a) + " m²" : "? m²"}
+        ${ppm ? `<span class="ppm">· ${czk(ppm)} Kč/m²</span>` : ""}</div>
+      <div class="addr">${esc(r.adr || "Praha")}</div>
+      <div class="foot">
+        <span class="pill">${esc(r.src)}</span>
+        ${dist ? `<span class="pill">${esc(dist)}</span>` : ""}
+        ${r.fs ? `<span class="pill warn">shared?</span>` : ""}
+        ${r.j ? `<span class="pill warn">junk?</span>` : ""}
+        <span>found ${ago(r.first)}</span>
+      </div>
+    </a>
+    <div class="acts">
+      <button class="${stars.has(r.k) ? "starred" : ""}" data-act="star" aria-label="Star">${stars.has(r.k) ? "★" : "☆"}</button>
+      <button data-act="hide" aria-label="${hidden.has(r.k) ? "Unhide" : "Hide"}">${hidden.has(r.k) ? "↺" : "✕"}</button>
+    </div>`;
+  el.querySelector("a.main").addEventListener("click", () => {
+    seen.add(r.k); store.set("seen", [...seen]);
+    setTimeout(render, 300);
+  });
+  el.querySelector('[data-act="star"]').onclick = () => {
+    stars.has(r.k) ? stars.delete(r.k) : stars.add(r.k);
+    store.set("stars", [...stars]); render();
+  };
+  el.querySelector('[data-act="hide"]').onclick = () => {
+    hidden.has(r.k) ? hidden.delete(r.k) : hidden.add(r.k);
+    seen.add(r.k); store.set("hidden", [...hidden]); store.set("seen", [...seen]); render();
+  };
+  return el;
+}
+
+// ---------- filter sheet
+function chips(id, options, key, label = (x) => x) {
+  const box = $(id); box.innerHTML = "";
+  options.forEach(o => {
+    const b = document.createElement("button");
+    b.className = "chip" + (F[key].includes(o) ? " on" : "");
+    b.textContent = label(o);
+    b.onclick = () => {
+      F[key] = F[key].includes(o) ? F[key].filter(x => x !== o) : [...F[key], o];
+      b.classList.toggle("on"); save();
+    };
+    box.appendChild(b);
+  });
+}
+function fillSheet() {
+  $("#f-price").value = F.price; $("#o-price").textContent = czk(F.price) + " Kč";
+  $("#f-area").value = F.area; $("#o-area").textContent = F.area ? F.area + " m²" : "any";
+  $("#f-fees").checked = F.fees; $("#f-noshare").checked = F.noshare;
+  $("#f-nojunk").checked = F.nojunk; $("#f-showhidden").checked = F.showhidden;
+  $("#f-sort").value = F.sort;
+  chips("#f-layouts", LAYOUTS, "layouts", x => x === "garsoniera" ? "garsoniéra" : x === "other" ? "other / unknown" : x);
+  chips("#f-districts", DISTRICTS, "districts", x => x === "unknown" ? "unknown" : x === "11+" ? "Praha 11+" : "Praha " + x);
+  chips("#f-sites", SITES, "sites");
+}
+function save() { store.set("filters", F); render(); }
+
+$("#f-price").oninput = e => { F.price = +e.target.value; $("#o-price").textContent = czk(F.price) + " Kč"; save(); };
+$("#f-area").oninput = e => { F.area = +e.target.value; $("#o-area").textContent = F.area ? F.area + " m²" : "any"; save(); };
+[["#f-fees", "fees"], ["#f-noshare", "noshare"], ["#f-nojunk", "nojunk"], ["#f-showhidden", "showhidden"]]
+  .forEach(([id, k]) => $(id).onchange = e => { F[k] = e.target.checked; save(); });
+$("#f-sort").onchange = e => { F.sort = e.target.value; save(); };
+
+const openSheet = () => { fillSheet(); document.body.classList.add("filters-open"); };
+const closeSheet = () => document.body.classList.remove("filters-open");
+$("#openFilters").onclick = openSheet;
+$("#closeFilters").onclick = closeSheet;
+$("#scrim").onclick = closeSheet;
+$("#resetFilters").onclick = () => { F = JSON.parse(JSON.stringify(DEFAULTS)); fillSheet(); save(); };
+$("#refresh").onclick = load;
+
+document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
+  tab = b.dataset.tab;
+  document.querySelectorAll(".tabs button").forEach(x => x.classList.toggle("on", x === b));
+  render(); window.scrollTo(0, 0);
+});
+document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
+
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}
+load();
+</script>
+</body>
+</html>
