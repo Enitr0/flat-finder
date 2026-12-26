@@ -1,6 +1,6 @@
 // Offline support: the app shell is cached; the listings file is fetched
 // fresh when online and falls back to the last copy when offline.
-const CACHE = "flatfinder-v1";
+const CACHE = "flatfinder-v2";
 const SHELL = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png"];
 
 self.addEventListener("install", (e) => {

@@ -33,6 +33,10 @@
     justify-content: center; gap: 6px; }
   .iconbtn .dot { background: var(--accent); color: #fff; border-radius: 99px; font-size: 11px;
     padding: 1px 6px; font-weight: 600; }
+  .iconbtn.install { background: var(--brand); color: var(--card); border-color: var(--brand); font-weight: 600; }
+  .installtip { margin-top: 10px; background: var(--brand-soft); border-radius: 12px; padding: 10px 12px;
+    font-size: 13px; display: flex; gap: 10px; align-items: flex-start; }
+  .installtip button { border: 0; background: none; color: var(--muted); font-size: 16px; padding: 0 2px; margin-left: auto; }
   .meta { color: var(--muted); font-size: 12.5px; margin-top: 4px; }
   .meta b { color: var(--ink); font-weight: 600; }
 
@@ -103,10 +107,15 @@
 <header>
   <div class="top">
     <h1>Flat<span>Finder</span></h1>
+    <button class="iconbtn install" id="install" hidden>⤓ Install</button>
     <button class="iconbtn" id="refresh" aria-label="Reload data">↻</button>
     <button class="iconbtn" id="openFilters" aria-label="Filters">⚙ Filters <span class="dot" id="fcount" hidden></span></button>
   </div>
   <div class="meta" id="meta">Loading…</div>
+  <div class="installtip" id="installtip" hidden>
+    <span>To install: open this page in <b>Chrome</b> (not inside another app), then tap <b>⋮ → Install app</b> or <b>Add to Home screen</b>.</span>
+    <button id="tipclose" aria-label="Dismiss">✕</button>
+  </div>
   <div class="tabs" role="tablist">
     <button data-tab="new" class="on">New<span class="n" id="n-new"></span></button>
     <button data-tab="all">All<span class="n" id="n-all"></span></button>
@@ -391,6 +400,26 @@ document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
   render(); window.scrollTo(0, 0);
 });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
+
+// ---------- install button (Chrome offers this when the page is installable)
+let installEvt = null;
+const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault(); installEvt = e;
+  $("#install").hidden = false; $("#installtip").hidden = true;
+});
+$("#install").onclick = async () => {
+  if (!installEvt) return;
+  installEvt.prompt();
+  await installEvt.userChoice;
+  installEvt = null; $("#install").hidden = true;
+};
+window.addEventListener("appinstalled", () => { $("#install").hidden = true; $("#installtip").hidden = true; });
+// No install offer after a few seconds and not installed yet -> show how to do it by hand
+setTimeout(() => {
+  if (!installEvt && !standalone && !store.get("tipDismissed", false)) $("#installtip").hidden = false;
+}, 3000);
+$("#tipclose").onclick = () => { $("#installtip").hidden = true; store.set("tipDismissed", true); };
 
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("sw.js").catch(() => {});
